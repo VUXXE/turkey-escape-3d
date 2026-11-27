@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/turkey-run-game-01/VUXXE/turkey-escape-3d/rank.svg)](https://make.fun/bounty/turkey-run-game-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
 [![reward](https://make.fun/badge/turkey-run-game-01/VUXXE/turkey-escape-3d/reward.svg)](https://make.fun/bounty/turkey-run-game-01?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
 
-Gobble Breakout is a 3D Thanksgiving turkey escape stealth-runner built with Three.js and 27 CC BY 4.0 low-poly GLB models from [polyfork-catalog](https://github.com/lucas-martinic/polyfork-catalog). Dodge the Farmer, Farm Dog, Carving Chef, flying carving knives, and roaring roasting ovens across three escalating zones (Autumn Farmyard, Harvest Barn Alley, and Thanksgiving Kitchen) while using crouch-cover, feather dash, flutter-jump, and gobble decoys to unlock the escape gates.
+Pluck & Run is a 3D Thanksgiving turkey escape stealth-runner built with Three.js and 37 CC BY 4.0 low-poly GLB models from [polyfork-catalog](https://github.com/lucas-martinic/polyfork-catalog). Outrun the Farmer, scent-tracking Farm Dog, and Carving Chef across five escalating zones (Farmyard Coop, Autumn Corn Maze, Harvest Barn, Butcher Prep Porch, and Thanksgiving Kitchen) using crouch-cover, feather dash, flutter-jump, gobble decoys, kickable stun barrels, and a tactical radar minimap.
 
 ## Run it
 

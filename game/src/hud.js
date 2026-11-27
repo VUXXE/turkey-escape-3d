@@ -1,5 +1,5 @@
-// HUD, Title, Pause, and End screen DOM controller.
-import { STAGES, TOTAL_LENGTH } from './config.js';
+// HUD, Title, Difficulty Selector, Pause, Cooldown Pills, and End Screen controller.
+import { PLAYER_CFG, STAGES, TOTAL_LENGTH } from './config.js';
 import { AI_CHASE, AI_SEARCH } from './ai.js';
 
 export class HudController {
@@ -25,6 +25,11 @@ export class HudController {
     this.bannerEl = document.getElementById('hud-banner');
     this.muteBtn = document.getElementById('btn-mute');
     this.titleBestEl = document.getElementById('title-best');
+
+    this.pillDash = document.getElementById('pill-dash');
+    this.pillHide = document.getElementById('pill-hide');
+    this.pillDecoy = document.getElementById('pill-decoy');
+    this.pillKick = document.getElementById('pill-kick');
 
     this.bannerTimer = 0;
   }
@@ -56,7 +61,7 @@ export class HudController {
     this.pauseOverlay.classList.toggle('hidden', !paused);
   }
 
-  showEnd({ escaped, score, distance, pickups, bestScore, reason }) {
+  showEnd({ escaped, score, distance, pickups, bestScore, rank, feats, reason }) {
     this.hud.classList.add('hidden');
     this.pauseOverlay.classList.add('hidden');
     this.titleOverlay.classList.add('hidden');
@@ -66,15 +71,26 @@ export class HudController {
     document.getElementById('end-eyebrow').textContent = escaped ? 'PRESIDENTIAL PARDON' : 'DINNER BELL RANG';
     document.getElementById('end-title').textContent = escaped ? 'ESCAPED TO FREEDOM!' : 'CAUGHT FOR DINNER!';
     document.getElementById('end-subtitle').textContent = escaped
-      ? 'You outsmarted the Farmer, dodged the carving knives, and cleared the Thanksgiving Kitchen!'
+      ? 'You outsmarted the Farmer, dodged flying cleavers, and broke out of the Thanksgiving Kitchen!'
       : reason || 'The Farmer and Carving Chef caught up to you.';
     document.getElementById('end-score').textContent = String(score);
     document.getElementById('end-dist').textContent = `${Math.round(distance)}m`;
     document.getElementById('end-pickups').textContent = String(pickups);
     document.getElementById('end-best').textContent = String(bestScore);
+    document.getElementById('end-rank').textContent = rank || (escaped ? 'A' : 'C');
+
+    const featsEl = document.getElementById('end-feats');
+    featsEl.innerHTML = '';
+    const list = feats && feats.length > 0 ? feats : ['Brave Gobbler'];
+    for (const f of list) {
+      const tag = document.createElement('span');
+      tag.className = 'feat-chip';
+      tag.textContent = f;
+      featsEl.appendChild(tag);
+    }
   }
 
-  flashBanner(text, seconds = 2.0) {
+  flashBanner(text, seconds = 1.8) {
     this.bannerEl.textContent = text;
     this.bannerEl.classList.remove('hidden');
     this.bannerTimer = seconds;
@@ -115,6 +131,11 @@ export class HudController {
     this.keysEl.textContent = `${player.keysInStage} / ${stage.keysNeeded}`;
     this.dashEl.style.width = `${Math.round(player.dashEnergy)}%`;
 
+    this.pillDash?.classList.toggle('ready', player.dashEnergy >= PLAYER_CFG.dashCost);
+    this.pillHide?.classList.toggle('active', player.hidden);
+    this.pillDecoy?.classList.toggle('ready', player.decoyTimer <= 0);
+    this.pillKick?.classList.toggle('ready', player.kickTimer <= 0);
+
     if (player.combo > 1) {
       this.comboEl.textContent = `x${player.combo}`;
       this.comboEl.classList.remove('hidden');
@@ -123,7 +144,7 @@ export class HudController {
     }
 
     this.livesEl.innerHTML = '';
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < player.maxLives; i++) {
       const pip = document.createElement('span');
       pip.className = i < player.lives ? 'life-pip' : 'life-pip lost';
       this.livesEl.appendChild(pip);

@@ -109,47 +109,47 @@ export class AssetStore {
     // Build iconic fanned Thanksgiving turkey tail feathers.
     const tailFan = new THREE.Group();
     const featherColors = [0x8b261d, 0xd96b27, 0xe8a838, 0x5c2e14, 0xc93b2b, 0x5c2e14, 0xe8a838, 0xd96b27, 0x8b261d];
-    const featherGeo = new THREE.CapsuleGeometry(0.055, 0.42, 4, 8);
-    const tipGeo = new THREE.SphereGeometry(0.062, 8, 6);
-    const tipMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 });
+    const featherGeo = new THREE.CapsuleGeometry(0.06, 0.46, 4, 8);
+    const tipGeo = new THREE.SphereGeometry(0.068, 8, 6);
+    const tipMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.55 });
 
     for (let i = 0; i < featherColors.length; i++) {
       const t = (i / (featherColors.length - 1)) - 0.5;
       const pivot = new THREE.Group();
-      pivot.rotation.z = -t * 1.45;
+      pivot.rotation.z = -t * 1.48;
       pivot.rotation.x = -0.35 - Math.abs(t) * 0.15;
 
-      const mat = new THREE.MeshStandardMaterial({ color: featherColors[i], roughness: 0.65 });
+      const mat = new THREE.MeshStandardMaterial({ color: featherColors[i], roughness: 0.6 });
       const plume = new THREE.Mesh(featherGeo, mat);
-      plume.position.y = 0.28;
-      plume.scale.set(1.1, 1.0, 0.38);
+      plume.position.y = 0.3;
+      plume.scale.set(1.12, 1.0, 0.38);
       plume.castShadow = true;
 
       const tip = new THREE.Mesh(tipGeo, tipMat);
-      tip.position.y = 0.5;
+      tip.position.y = 0.54;
       tip.scale.set(1.05, 0.7, 0.4);
 
       pivot.add(plume, tip);
       tailFan.add(pivot);
     }
-    tailFan.position.set(0, 0.46, -0.28);
+    tailFan.position.set(0, 0.5, -0.3);
     root.add(tailFan);
 
     // Add crimson wattle and snood on the turkey's head/neck.
-    const wattleMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
-    const wattle = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), wattleMat);
-    wattle.scale.set(0.85, 1.35, 0.85);
-    const snood = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.14, 8), wattleMat);
+    const wattleMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
+    const wattle = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), wattleMat);
+    wattle.scale.set(0.85, 1.4, 0.85);
+    const snood = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.15, 8), wattleMat);
     snood.rotation.x = Math.PI * 0.85;
 
     const headBone = root.getObjectByName('Head');
     if (headBone) {
-      wattle.position.set(0, -0.05, 0.12);
-      snood.position.set(0, 0.03, 0.16);
+      wattle.position.set(0, -0.05, 0.13);
+      snood.position.set(0, 0.03, 0.17);
       headBone.add(wattle, snood);
     } else {
-      wattle.position.set(0, 0.72, 0.28);
-      snood.position.set(0, 0.82, 0.32);
+      wattle.position.set(0, 0.78, 0.3);
+      snood.position.set(0, 0.88, 0.34);
       root.add(wattle, snood);
     }
 
@@ -161,12 +161,12 @@ export class AssetStore {
     const weapon = this.instantiate(weaponKey);
     const hand = characterRoot.getObjectByName('RightHand') || characterRoot.getObjectByName('HandR');
     if (hand) {
-      weapon.scale.setScalar(0.55);
+      weapon.scale.setScalar(0.58);
       weapon.rotation.set(Math.PI * 0.45, 0, Math.PI * 0.15);
       weapon.position.set(0, 0.05, 0.05);
       hand.add(weapon);
     } else {
-      weapon.scale.setScalar(0.75);
+      weapon.scale.setScalar(0.8);
       weapon.position.set(0.45, 1.05, 0.35);
       weapon.rotation.x = Math.PI * 0.35;
       characterRoot.add(weapon);

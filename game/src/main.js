@@ -1,15 +1,18 @@
-// Main bootstrap, WebGL renderer setup, input manager, stage lighting blend, and simulation loop.
+// Main bootstrap, WebGL renderer setup, difficulty selection, radar minimap, and fixed-step loop.
 import { THREE } from '../vendor/three-bundle.min.js';
-import { STAGES, STEP } from './config.js';
+import { DIFFICULTIES, STAGES, STEP } from './config.js';
 import { AssetStore } from './assets.js';
 import { SoundEngine } from './audio.js';
+import { ParticleSystem } from './particles.js';
+import { HazardManager } from './hazards.js';
+import { MinimapRadar } from './minimap.js';
 import { TurkeyPlayer } from './player.js';
 import { ChaserManager } from './ai.js';
 import { GameWorld } from './world.js';
 import { HudController } from './hud.js';
 import { stageShot } from './shots.js';
 
-const BEST_STORAGE_KEY = 'gobble_breakout_best_v1';
+const BEST_STORAGE_KEY = 'pluck_run_best_v2';
 
 function loadBestScore() {
   try {
@@ -36,18 +39,18 @@ async function boot() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.1;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(STAGES[0].skyHex);
-  scene.fog = new THREE.FogExp2(STAGES[0].fogHex, 0.015);
+  scene.fog = new THREE.FogExp2(STAGES[0].fogHex, 0.014);
 
-  const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 160);
+  const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 170);
 
-  const hemiLight = new THREE.HemisphereLight(0xffe7c2, 0x5c3c24, 1.15);
+  const hemiLight = new THREE.HemisphereLight(0xffe7c2, 0x5c3c24, 1.22);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xfff0d4, 2.05);
+  const sunLight = new THREE.DirectionalLight(0xfff0d4, 2.1);
   sunLight.position.set(16, 26, 14);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(1024, 1024);
@@ -63,21 +66,25 @@ async function boot() {
 
   const hud = new HudController();
   const sound = new SoundEngine();
+  const particles = new ParticleSystem(scene);
   const assets = new AssetStore();
   await assets.loadAll((ratio) => hud.setLoading(ratio));
 
   const heroAnim = assets.createTurkeyHero();
-  const player = new TurkeyPlayer(scene, heroAnim, sound);
-  const chasers = new ChaserManager(scene, assets, sound);
-  const world = new GameWorld(scene, assets, sound);
+  const player = new TurkeyPlayer(scene, heroAnim, sound, particles);
+  const chasers = new ChaserManager(scene, assets, sound, particles);
+  const hazards = new HazardManager(scene, assets, sound, particles);
+  const world = new GameWorld(scene, assets, sound, particles, hazards);
+  const minimap = new MinimapRadar(document.getElementById('minimap'));
 
   const params = new URLSearchParams(window.location.search);
   const shotName = params.get('shot');
   const seed = Number(params.get('seed') || '1') || 1;
 
+  let selectedDiff = DIFFICULTIES.normal;
   world.build(seed, chasers);
 
-  let mode = 'title'; // 'title' | 'playing' | 'paused' | 'ended'
+  let mode = 'title';
   let cameraYaw = 0;
   let cameraPitch = 0.42;
   let cameraDist = 8.4;
@@ -88,20 +95,29 @@ async function boot() {
   let jumpQueued = false;
   let dashQueued = false;
   let decoyQueued = false;
+  let kickQueued = false;
   let dragging = false;
   let lastMouseX = 0;
   let lastMouseY = 0;
 
+  document.querySelectorAll('.diff-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.diff-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedDiff = DIFFICULTIES[btn.dataset.diff] || DIFFICULTIES.normal;
+    });
+  });
+
   function startRun() {
     sound.unlock();
     sound.playGobble();
-    player.reset();
+    player.reset(selectedDiff);
     world.build(seed, chasers);
     prevLives = player.lives;
     cameraYaw = 0;
     mode = 'playing';
     hud.showPlaying();
-    hud.flashBanner('RUN, TURKEY, RUN!', 1.8);
+    hud.flashBanner('RUN, TURKEY, RUN!', 1.6);
   }
 
   function finishRun() {
@@ -113,6 +129,8 @@ async function boot() {
       distance: player.furthestZ,
       pickups: player.pickups,
       bestScore: loadBestScore(),
+      rank: player.computeRank(),
+      feats: [...player.feats],
       reason: player.causeOfLoss,
     });
   }
@@ -145,8 +163,9 @@ async function boot() {
     }
     keys.add(e.code);
     if (e.code === 'Space' && !e.repeat) jumpQueued = true;
-    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') && !e.repeat) dashQueued = true;
+    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) dashQueued = true;
     if (e.code === 'KeyF' && !e.repeat) decoyQueued = true;
+    if (e.code === 'KeyE' && !e.repeat) kickQueued = true;
     if (e.code === 'KeyM' && !e.repeat) hud.setMuted(sound.toggleMute());
     if (e.code === 'Escape' && !e.repeat) {
       if (mode === 'playing') {
@@ -190,9 +209,7 @@ async function boot() {
   window.addEventListener('mouseup', (e) => {
     if (dragging && e.button === 0 && mode === 'playing' && canvas.dataset.downAt) {
       const [sx, sy] = canvas.dataset.downAt.split(',').map(Number);
-      if (Math.hypot(e.clientX - sx, e.clientY - sy) < 6) {
-        decoyQueued = true;
-      }
+      if (Math.hypot(e.clientX - sx, e.clientY - sy) < 6) decoyQueued = true;
     }
     dragging = false;
   });
@@ -229,20 +246,22 @@ async function boot() {
     camera.lookAt(player.pos.x, player.pos.y + 1.15, player.pos.z - 2.6);
   }
 
-  // Screenshot staging mode (?shot=start|play|kitchen|end|escaped)
   if (shotName) {
     mode = 'shot';
     stageShot(shotName, {
       player,
       world,
+      hazards,
       chasers,
+      particles,
       hud,
+      minimap,
       camera,
       setCameraYaw: (y) => { cameraYaw = y; },
     });
     const st = STAGES[world.getStageId(player.pos.z)] || STAGES[0];
-    scene.background.setHex(st.skyHex);
-    scene.fog.color.setHex(st.fogHex);
+    scene.background.setHex(player.escaped ? 0xf59e0b : st.skyHex);
+    scene.fog.color.setHex(player.escaped ? 0xe9a46b : st.fogHex);
     sunLight.position.set(player.pos.x + 14, 24, player.pos.z + 12);
     sunLight.target.position.copy(player.pos);
     renderer.render(scene, camera);
@@ -265,6 +284,7 @@ async function boot() {
       camera.lookAt(0, 1.0, -10);
       player.anim.mixer?.update(frameDt);
       chasers.chasers.forEach((c) => c.anim.mixer?.update(frameDt));
+      particles.update(frameDt, -12);
       renderer.render(scene, camera);
       return;
     }
@@ -292,13 +312,17 @@ async function boot() {
           jumpPressed: jumpQueued,
           jumpHeld: keys.has('Space'),
           dashPressed: dashQueued,
+          kickPressed: kickQueued,
           crouch,
-        }, cameraYaw, world);
+        }, cameraYaw, world, hazards);
         jumpQueued = false;
         dashQueued = false;
+        kickQueued = false;
 
         alertState = chasers.update(STEP, player, world);
+        hazards.update(STEP, player, chasers);
         stageId = world.update(STEP, player, hud);
+        particles.update(STEP, player.pos.z);
 
         if (player.lives < prevLives) {
           prevLives = player.lives;
@@ -310,8 +334,9 @@ async function boot() {
         }
       }
 
-      sound.updateMusic(frameDt, mode === 'playing', stageId);
+      sound.updateMusic(frameDt, mode === 'playing', Math.min(2, stageId));
       hud.update(frameDt, player, stageId, alertState);
+      minimap.render(player, world, hazards, chasers);
       updateAtmosphere(stageId, frameDt);
       updateCamera(frameDt);
     }

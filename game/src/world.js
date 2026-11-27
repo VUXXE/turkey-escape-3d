@@ -1,6 +1,6 @@
-// 3-stage 3D world builder: Farmyard, Harvest Barn Alley, Thanksgiving Kitchen, hazards, stealth cover, and gates.
+// 5-zone 3D world builder: Farmyard Coop, Autumn Corn Maze, Harvest Barn, Butcher Prep Porch, Thanksgiving Kitchen.
 import { THREE } from '../vendor/three-bundle.min.js';
-import { HALF_WIDTH, STAGES, TOTAL_LENGTH } from './config.js';
+import { HALF_WIDTH, PLAYER_CFG, STAGES, TOTAL_LENGTH } from './config.js';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -14,20 +14,20 @@ function mulberry32(seed) {
 }
 
 export class GameWorld {
-  constructor(scene, assets, sound) {
+  constructor(scene, assets, sound, particles, hazards) {
     this.scene = scene;
     this.assets = assets;
     this.sound = sound;
+    this.particles = particles;
+    this.hazards = hazards;
 
     this.root = new THREE.Group();
     scene.add(this.root);
 
-    this.colliders = []; // { minX, maxX, minZ, maxZ, height, climbable, blocksSight }
-    this.covers = [];    // { x, z, radius }
-    this.pickups = [];   // { mesh, x, y, z, kind, stageId, collected, phase }
-    this.ovens = [];     // { mesh, ring, glow, x, z, maxRadius, period, phase, stageId }
-    this.bladeTraps = []; // { mesh, telegraph, axis, startX, endX, z, speed, phase, radius }
-    this.gates = [];     // { stageId, z, group, doorLeft, doorRight, beaconMat, open }
+    this.colliders = [];
+    this.covers = [];
+    this.pickups = [];
+    this.gates = [];
     this.time = 0;
   }
 
@@ -38,8 +38,6 @@ export class GameWorld {
     this.colliders = [];
     this.covers = [];
     this.pickups = [];
-    this.ovens = [];
-    this.bladeTraps = [];
     this.gates = [];
     this.time = 0;
   }
@@ -47,38 +45,57 @@ export class GameWorld {
   build(seed = 1, chasers) {
     this.clear();
     chasers.clear();
+    this.hazards.clear();
+    this.particles.clear();
+    this.particles.seedAmbientLeaves(42);
     const rng = mulberry32(seed);
 
     this.buildGroundAndWalls();
-    this.buildStageScenery(rng);
+    this.buildZones(rng);
     this.buildPickupsAndKeys();
-    this.buildOvensAndKnives();
+    this.buildHazards();
     this.buildGates();
     this.spawnChasers(chasers);
   }
 
   buildGroundAndWalls() {
-    // Stage 1 ground (Autumn Farmyard)
-    this.addGroundBand(0, -88, 0x6f7d3a, 0x9c6b43);
-    // Stage 2 ground (Barn Alley)
-    this.addGroundBand(-88, -176, 0x5c5338, 0x7c5033);
-    // Stage 3 ground (Thanksgiving Kitchen checkered floor)
-    this.addGroundBand(-176, -264, 0x3b2820, 0xc29b72);
+    for (const s of STAGES) {
+      this.addGroundBand(s.zStart, s.zEnd, s.groundHex, s.pathHex);
+    }
     // Freedom Meadow beyond final gate
-    this.addGroundBand(-264, -296, 0x4b8f48, 0xd4a359);
+    this.addGroundBand(-TOTAL_LENGTH, -TOTAL_LENGTH - 36, 0x4b8f48, 0xd4a359);
 
-    // Kitchen interior walls around Stage 3.
+    // Checkered kitchen tiles across Zone 5
+    const tileDark = new THREE.MeshStandardMaterial({ color: 0xb8865c, roughness: 0.72 });
+    const tileGeo = new THREE.PlaneGeometry(2.3, 2.3);
+    tileGeo.rotateX(-Math.PI / 2);
+    for (let z = -290; z > -358; z -= 4.8) {
+      for (let x = -4.2; x <= 4.2; x += 4.2) {
+        const tile = new THREE.Mesh(tileGeo, tileDark);
+        tile.position.set(x + ((Math.round(z) % 2) * 1.4), 0.018, z);
+        tile.receiveShadow = true;
+        this.root.add(tile);
+      }
+    }
+
+    // Warm wood-paneled kitchen walls + cabinets along Zone 5
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x9c6644, roughness: 0.78 });
-    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.8, 5.5, 88), wallMat);
-    leftWall.position.set(-HALF_WIDTH - 0.2, 2.75, -220);
-    leftWall.receiveShadow = true;
-    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.8, 5.5, 88), wallMat);
-    rightWall.position.set(HALF_WIDTH + 0.2, 2.75, -220);
-    rightWall.receiveShadow = true;
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.8, 5.5, 72), wallMat);
+    leftWall.position.set(-HALF_WIDTH - 0.2, 2.75, -324);
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.8, 5.5, 72), wallMat);
+    rightWall.position.set(HALF_WIDTH + 0.2, 2.75, -324);
     this.root.add(leftWall, rightWall);
 
-    // Farm border fences along Stage 1 & 2.
-    for (let z = -2; z > -176; z -= 4.2) {
+    for (let z = -294; z > -354; z -= 11) {
+      this.placeProp('baseCabinet', -HALF_WIDTH + 1.0, z, Math.PI / 2, 1.35);
+      this.placeProp('wallCabinet', -HALF_WIDTH + 0.7, z, Math.PI / 2, 1.35).position.y = 2.0;
+      this.placeProp('baseCabinet', HALF_WIDTH - 1.0, z - 4, -Math.PI / 2, 1.35);
+    }
+    this.placeProp('fridgeFreezer', -HALF_WIDTH + 1.1, -304, Math.PI / 2, 1.25);
+    this.placeProp('fridgeFreezer', HALF_WIDTH - 1.1, -334, -Math.PI / 2, 1.25);
+
+    // Border fences across Zones 1-4
+    for (let z = -2; z > -288; z -= 4.2) {
       this.placeProp('fence', -HALF_WIDTH + 0.35, z, Math.PI / 2, 1.0);
       this.placeProp('fence', HALF_WIDTH - 0.35, z, Math.PI / 2, 1.0);
     }
@@ -97,7 +114,7 @@ export class GameWorld {
     this.root.add(ground);
 
     const path = new THREE.Mesh(
-      new THREE.PlaneGeometry(9.5, len),
+      new THREE.PlaneGeometry(10.0, len),
       new THREE.MeshStandardMaterial({ color: pathHex, roughness: 0.88 }),
     );
     path.rotation.x = -Math.PI / 2;
@@ -130,121 +147,121 @@ export class GameWorld {
   addCoverPatch(key, x, z, count = 3) {
     for (let i = 0; i < count; i++) {
       const ox = (i - (count - 1) / 2) * 0.95;
-      const oz = (i % 2 === 0 ? 0.3 : -0.3);
+      const oz = i % 2 === 0 ? 0.3 : -0.3;
       this.placeProp(key, x + ox, z + oz, i * 0.7, 1.05);
     }
-    this.covers.push({ x, z, radius: 1.75 });
+    this.covers.push({ x, z, radius: 1.8 });
   }
 
-  buildStageScenery(rng) {
-    // Stage 1: Autumn Farmyard landmarks & stealth cover
-    this.placeProp('barn', -10.5, -24, Math.PI * 0.48, 1.0, { hw: 2.9, hd: 3.3, h: 6.5, blocksSight: true });
-    this.placeProp('silo', -10.5, -34, 0, 1.0, { hw: 1.5, hd: 1.5, h: 6.5, blocksSight: true });
-    this.placeProp('coop', 9.5, -18, -Math.PI * 0.45, 1.0, { hw: 1.6, hd: 1.6, h: 2.5, blocksSight: true });
-    this.placeProp('scarecrow', -5.5, -42, 0.4, 1.0);
-    this.placeProp('scarecrow', 6.2, -62, -0.35, 1.0);
+  buildZones(rng) {
+    // Zone 1: Farmyard Coop (0 to -72)
+    this.placeProp('coop', 9.2, -16, -Math.PI * 0.45, 1.0, { hw: 1.6, hd: 1.6, h: 2.5, blocksSight: true });
+    this.placeProp('tractor', -9.4, -22, Math.PI * 0.38, 1.05, { hw: 1.4, hd: 1.6, h: 2.2, blocksSight: true });
+    this.placeProp('wheelbarrow', 5.4, -26, -0.5, 1.1);
+    this.placeProp('pottedMums', -3.6, -12, 0, 1.1);
+    this.placeProp('pottedMums', 3.6, -12, 0.4, 1.1);
 
-    // Autumn trees framing Stage 1 & 2
+    // Zone 2: Autumn Corn Maze (-72 to -144)
+    this.placeProp('scarecrow', -5.4, -84, 0.4, 1.0);
+    this.placeProp('scarecrow', 5.8, -124, -0.35, 1.0);
+    const mazeWalls = [
+      [-4.2, -88, 0], [4.4, -104, 0], [-4.0, -120, 0], [4.2, -134, 0],
+    ];
+    for (const [mx, mz, mr] of mazeWalls) {
+      this.placeProp('cornMazeWall', mx, mz, mr, 1.0, { hw: 2.1, hd: 0.42, h: 2.35, blocksSight: true });
+    }
+
+    // Zone 3: Harvest Barn (-144 to -216)
+    this.placeProp('barn', -10.2, -166, Math.PI * 0.48, 1.0, { hw: 2.9, hd: 3.3, h: 6.5, blocksSight: true });
+    this.placeProp('silo', -10.2, -177, 0, 1.0, { hw: 1.5, hd: 1.5, h: 6.5, blocksSight: true });
+    this.placeProp('barn', 10.2, -196, -Math.PI * 0.5, 1.0, { hw: 2.9, hd: 3.3, h: 6.5, blocksSight: true });
+    this.placeProp('wheelbarrow', 6.0, -158, 0.8, 1.1);
+
+    // Autumn trees across Zones 1-3 + Freedom Meadow
     const treePositions = [
-      [-11, -10, 'mapleTree'], [11.2, -12, 'appleTree'], [10.8, -40, 'mapleTree'],
-      [-11.5, -56, 'appleTree'], [11.0, -74, 'mapleTree'], [-11.2, -98, 'mapleTree'],
-      [11.4, -118, 'appleTree'], [-11.0, -142, 'mapleTree'], [11.2, -162, 'mapleTree'],
-      [-6.5, -276, 'mapleTree'], [6.5, -278, 'appleTree'],
+      [-11, -10, 'mapleTree'], [11.2, -12, 'appleTree'], [10.8, -42, 'mapleTree'],
+      [-11.5, -56, 'appleTree'], [11.0, -78, 'mapleTree'], [-11.2, -102, 'appleTree'],
+      [11.4, -122, 'mapleTree'], [-11.0, -148, 'appleTree'], [11.2, -176, 'mapleTree'],
+      [-6.2, -372, 'mapleTree'], [6.2, -374, 'appleTree'], [0, -384, 'mapleTree'],
     ];
     for (const [tx, tz, tKey] of treePositions) {
       this.placeProp(tKey, tx, tz, rng() * Math.PI * 2, 0.95 + rng() * 0.25, { hw: 0.7, hd: 0.7, h: 4.5, blocksSight: false });
     }
 
-    // Hay bales (jumpable obstacles + stealth cover) & Corn crops (stealth cover)
-    const stage1Covers = [
-      [-4.2, -16], [4.5, -26], [-4.8, -36], [4.0, -48], [-3.8, -60], [5.2, -72],
+    // Corn Cover Patches
+    const coverSpots = [
+      [-4.2, -18], [4.6, -34], [-4.8, -54], [4.5, -96], [-4.6, -112], [4.8, -138], [-4.5, -160], [4.4, -186],
     ];
-    for (const [cx, cz] of stage1Covers) {
+    for (const [cx, cz] of coverSpots) {
       this.addCoverPatch('cornCrop', cx, cz, 3);
     }
 
+    // Climbable Hay Bales & Crates
     const hayBales = [
-      [0.2, -19], [-2.5, -31], [2.4, -44], [0, -56], [-3.2, -68], [3.0, -78],
-      [-2.2, -102], [2.6, -116], [0, -132], [-3.4, -148], [3.2, -162],
+      [0.2, -21], [-2.5, -42], [2.4, -60], [0, -98], [-3.0, -130], [2.8, -156], [-2.5, -182], [2.8, -202],
     ];
     for (const [hx, hz] of hayBales) {
       this.placeProp('hayBale', hx, hz, 0, 1.25, { hw: 0.75, hd: 0.55, h: 0.92, climbable: true, blocksSight: true });
       this.covers.push({ x: hx, z: hz + 0.9, radius: 1.35 });
     }
 
-    // Low wooden fences in path to jump/flutter over
-    const fenceHurdles = [
-      [-1.5, -24], [1.8, -51], [-1.2, -74], [1.4, -110], [-1.6, -142],
-    ];
+    const fenceHurdles = [[-1.5, -28], [1.8, -50], [-1.4, -108], [1.6, -170]];
     for (const [fx, fz] of fenceHurdles) {
       this.placeProp('fence', fx, fz, 0, 1.0, { hw: 1.1, hd: 0.28, h: 1.15, climbable: false, blocksSight: false });
     }
 
-    // Stage 2: Barn Alley crates, barrels, corn cover, barn/coop structures
-    this.placeProp('barn', 10.2, -124, -Math.PI * 0.5, 1.0, { hw: 2.9, hd: 3.3, h: 6.5, blocksSight: true });
-    this.placeProp('coop', -9.8, -148, Math.PI * 0.5, 1.0, { hw: 1.6, hd: 1.6, h: 2.5, blocksSight: true });
-
-    const stage2Covers = [
-      [4.4, -98], [-4.8, -112], [5.0, -128], [-4.6, -144], [4.5, -160],
-    ];
-    for (const [cx, cz] of stage2Covers) {
-      this.addCoverPatch('cornCrop', cx, cz, 3);
+    // Zone 4: Butcher Prep Porch (-216 to -288)
+    const prepClusters = [[-4.8, -230], [4.8, -246], [-4.6, -264], [4.6, -278]];
+    for (const [px, pz] of prepClusters) {
+      this.placeProp('prepTable', px, pz, 0, 1.2, { hw: 0.95, hd: 0.65, h: 1.25, blocksSight: true });
+      this.placeProp('crockerySet', px, pz, 0, 1.2).position.y = 1.25;
+      this.covers.push({ x: px, z: pz + 1.05, radius: 1.35 });
     }
+    this.placeProp('crate', -1.8, -238, 0.2, 1.15, { hw: 0.52, hd: 0.52, h: 1.1, climbable: true, blocksSight: true });
+    this.placeProp('crate', 1.8, -258, -0.2, 1.15, { hw: 0.52, hd: 0.52, h: 1.1, climbable: true, blocksSight: true });
 
-    const crateClusters = [
-      [-5.5, -96], [5.8, -108], [-2.2, -124], [2.8, -138], [-5.2, -154], [5.2, -166],
-    ];
-    for (const [bx, bz] of crateClusters) {
-      this.placeProp('crate', bx, bz, 0.2, 1.15, { hw: 0.52, hd: 0.52, h: 1.1, climbable: true, blocksSight: true });
-      this.placeProp('barrel', bx + 1.05, bz + 0.2, 0, 1.0, { hw: 0.52, hd: 0.52, h: 1.1, climbable: true, blocksSight: true });
-    }
-
-    // Stage 3: Thanksgiving Kitchen islands, prep tables, dining table
-    const islands = [
-      [-4.8, -190], [4.8, -204], [-4.6, -220], [4.8, -236], [0, -248],
-    ];
+    // Zone 5: Thanksgiving Kitchen (-288 to -360)
+    const islands = [[-4.6, -300], [4.8, -316], [-4.6, -334], [4.8, -348]];
     for (const [ix, iz] of islands) {
       this.placeProp('kitchenIsland', ix, iz, 0, 1.25, { hw: 1.3, hd: 0.68, h: 1.15, climbable: true, blocksSight: true });
+      this.placeProp('kitchenSink', ix + 0.4, iz, 0, 1.0).position.y = 1.15;
       this.covers.push({ x: ix, z: iz + 1.1, radius: 1.45 });
       this.covers.push({ x: ix, z: iz - 1.1, radius: 1.45 });
     }
-
-    const prepTables = [
-      [9.4, -196], [-9.4, -212], [9.4, -228], [-9.4, -244],
-    ];
-    for (const [px, pz] of prepTables) {
-      this.placeProp('prepTable', px, pz, Math.PI / 2, 1.2, { hw: 0.65, hd: 1.1, h: 1.25, blocksSight: true });
-    }
-
-    // Grand Thanksgiving Dining Table centerpiece in Stage 3!
-    this.placeProp('diningTable', 0, -228, 0, 1.35, { hw: 1.5, hd: 0.8, h: 1.05, climbable: true, blocksSight: true });
+    // Grand Thanksgiving Dining Table centerpiece + crockery
+    this.placeProp('diningTable', 0, -326, 0, 1.38, { hw: 1.5, hd: 0.8, h: 1.05, climbable: true, blocksSight: true });
+    this.placeProp('crockerySet', -0.5, -326, 0.3, 1.3).position.y = 1.08;
+    this.placeProp('pottedMums', 0.6, -326, 0, 0.7).position.y = 1.08;
   }
 
   buildPickupsAndKeys() {
-    // 2 Golden Stage Keys per stage (placed along exciting side/main routes with glowing beacons)
+    // 2 Golden Stage Keys per zone (10 keys total)
     const keys = [
-      { x: -4.2, z: -34, stageId: 0 },
-      { x: 4.5, z: -66, stageId: 0 },
-      { x: 4.2, z: -116, stageId: 1 },
-      { x: -4.4, z: -152, stageId: 1 },
-      { x: -4.8, z: -202, stageId: 2 },
-      { x: 4.8, z: -240, stageId: 2 },
+      { x: -4.2, z: -32, stageId: 0 }, { x: 4.2, z: -58, stageId: 0 },
+      { x: 4.0, z: -96, stageId: 1 }, { x: -4.0, z: -130, stageId: 1 },
+      { x: -4.2, z: -168, stageId: 2 }, { x: 4.4, z: -202, stageId: 2 },
+      { x: 4.2, z: -240, stageId: 3 }, { x: -4.2, z: -272, stageId: 3 },
+      { x: -4.4, z: -308, stageId: 4 }, { x: 4.4, z: -344, stageId: 4 },
     ];
-    for (const k of keys) {
-      this.spawnPickup(k.x, k.z, 'key', k.stageId);
-    }
+    for (const k of keys) this.spawnPickup(k.x, k.z, 'key', k.stageId);
 
-    // Corn Cobs & Bonus Pumpkins along the route
-    const cornPoints = [
-      [0, -10], [0, -14], [-2.5, -22], [2.5, -28], [0, -38], [-3.5, -46], [3.2, -54], [0, -64], [0, -76],
-      [-2.8, -96], [2.6, -104], [0, -114], [-3.5, -126], [3.5, -134], [0, -146], [-2.4, -158], [2.4, -168],
-      [-2.2, -184], [2.2, -194], [0, -208], [-3.2, -216], [3.2, -224], [0, -236], [-2.5, -244], [2.5, -254],
-    ];
-    cornPoints.forEach(([cx, cz], idx) => {
-      const stageId = cz > -88 ? 0 : cz > -176 ? 1 : 2;
-      const kind = idx % 5 === 3 ? 'pumpkin' : 'corn';
-      this.spawnPickup(cx, cz, kind, stageId);
-    });
+    // 3 Secret Golden Feathers (bonus feats + 500 pts)
+    this.spawnPickup(-7.4, -112, 'feather', 1);
+    this.spawnPickup(7.2, -236, 'feather', 3);
+    this.spawnPickup(-7.0, -330, 'feather', 4);
+
+    // Cranberry Speed Boosts
+    this.spawnPickup(0, -82, 'boost', 1);
+    this.spawnPickup(0, -222, 'boost', 3);
+    this.spawnPickup(0, -310, 'boost', 4);
+
+    // Corn Cobs & Pumpkins
+    for (let z = -12; z > -354; z -= 11) {
+      const stageId = this.getStageId(z);
+      const x = Math.sin(z * 0.17) * 3.1;
+      const kind = Math.abs(Math.round(z)) % 4 === 0 ? 'pumpkin' : 'corn';
+      this.spawnPickup(x, z, kind, stageId);
+    }
   }
 
   spawnPickup(x, z, kind, stageId) {
@@ -252,16 +269,28 @@ export class GameWorld {
     if (kind === 'key') {
       const torus = new THREE.Mesh(
         new THREE.TorusGeometry(0.42, 0.11, 10, 20),
-        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xb45309, emissiveIntensity: 0.7, metalness: 0.65, roughness: 0.25 }),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xb45309, emissiveIntensity: 0.75, metalness: 0.65, roughness: 0.25 }),
       );
       const cornCore = this.assets.instantiate('cornCob');
       cornCore.position.y = -0.25;
       const beam = new THREE.Mesh(
         new THREE.CylinderGeometry(0.18, 0.42, 3.6, 12, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }),
       );
       beam.position.y = 1.6;
       group.add(torus, cornCore, beam);
+    } else if (kind === 'feather') {
+      const gem = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.45, 0),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.85, roughness: 0.2 }),
+      );
+      group.add(gem);
+    } else if (kind === 'boost') {
+      const orb = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.38, 0),
+        new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xbe123c, emissiveIntensity: 0.75, roughness: 0.25 }),
+      );
+      group.add(orb);
     } else {
       const model = this.assets.instantiate(kind === 'pumpkin' ? 'pumpkin' : 'cornCob');
       model.scale.setScalar(kind === 'pumpkin' ? 1.05 : 1.25);
@@ -273,19 +302,20 @@ export class GameWorld {
     this.pickups.push({ mesh: group, x, y: 0.55, z, kind, stageId, collected: false, phase: Math.random() * Math.PI * 2 });
   }
 
-  buildOvensAndKnives() {
-    // Roasting Ovens (glowing fiery ovens that pulse heat-wave danger rings!)
+  buildHazards() {
+    // Roasting Ovens
     const ovenSpecs = [
-      { key: 'ovenClay', x: 5.5, z: -38, maxRadius: 3.1, period: 3.2, stageId: 0 },
-      { key: 'ovenClay', x: -5.2, z: -64, maxRadius: 3.2, period: 3.0, stageId: 0 },
-      { key: 'dutchOven', x: 0, z: -120, maxRadius: 3.0, period: 2.7, stageId: 1 },
-      { key: 'ovenClay', x: -5.8, z: -146, maxRadius: 3.4, period: 2.8, stageId: 1 },
-      { key: 'ovenBuiltIn', x: -7.5, z: -196, maxRadius: 3.6, period: 2.5, stageId: 2 },
-      { key: 'ovenRange', x: 6.2, z: -214, maxRadius: 3.7, period: 2.4, stageId: 2 },
-      { key: 'ovenBuiltIn', x: -6.2, z: -234, maxRadius: 3.7, period: 2.3, stageId: 2 },
-      { key: 'ovenRange', x: 5.8, z: -252, maxRadius: 3.8, period: 2.2, stageId: 2 },
+      { key: 'ovenClay', x: 5.0, z: -36, maxRadius: 3.0, period: 3.2, stageId: 0 },
+      { key: 'dutchOven', x: -4.2, z: -102, maxRadius: 2.9, period: 2.8, stageId: 1 },
+      { key: 'ovenClay', x: 4.8, z: -176, maxRadius: 3.3, period: 2.8, stageId: 2 },
+      { key: 'ovenClay', x: -5.0, z: -206, maxRadius: 3.3, period: 2.6, stageId: 2 },
+      { key: 'ovenRange', x: -5.4, z: -242, maxRadius: 3.4, period: 2.5, stageId: 3 },
+      { key: 'ovenBuiltIn', x: 5.6, z: -268, maxRadius: 3.5, period: 2.4, stageId: 3 },
+      { key: 'ovenBuiltIn', x: -6.2, z: -306, maxRadius: 3.7, period: 2.3, stageId: 4 },
+      { key: 'ovenRange', x: 5.8, z: -322, maxRadius: 3.8, period: 2.2, stageId: 4 },
+      { key: 'ovenBuiltIn', x: -5.6, z: -340, maxRadius: 3.8, period: 2.1, stageId: 4 },
+      { key: 'ovenRange', x: 5.2, z: -352, maxRadius: 3.8, period: 2.0, stageId: 4 },
     ];
-
     for (const spec of ovenSpecs) {
       const mesh = this.placeProp(spec.key, spec.x, spec.z, spec.x < 0 ? Math.PI / 2 : -Math.PI / 2, 1.05, {
         hw: 0.72,
@@ -293,80 +323,38 @@ export class GameWorld {
         h: 1.5,
         blocksSight: true,
       });
-
-      const glow = new THREE.Mesh(
-        new THREE.SphereGeometry(0.45, 10, 8),
-        new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, opacity: 0.85 }),
-      );
-      glow.position.set(spec.x, 0.65, spec.z);
-      this.root.add(glow);
-
-      const ringGeo = new THREE.RingGeometry(0.82, 1.0, 32);
-      ringGeo.rotateX(-Math.PI / 2);
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: 0xff6b1a,
-        transparent: true,
-        opacity: 0.55,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
-      const ring = new THREE.Mesh(ringGeo, ringMat);
-      ring.position.set(spec.x, 0.06, spec.z);
-      this.root.add(ring);
-
-      this.ovens.push({
-        mesh,
-        glow,
-        ring,
-        ringMat,
-        x: spec.x,
-        z: spec.z,
-        maxRadius: spec.maxRadius,
-        period: spec.period,
-        phase: Math.random() * spec.period,
-        stageId: spec.stageId,
-      });
+      if (spec.stageId === 4) {
+        this.placeProp('extractorHood', spec.x, spec.z, spec.x < 0 ? Math.PI / 2 : -Math.PI / 2, 1.1).position.y = 2.0;
+      }
+      this.hazards.addOven(mesh, spec.x, spec.z, spec.maxRadius, spec.period, spec.stageId);
     }
 
-    // Sweeping Carving Knives & Cleavers across lanes with floor telegraph ribbons!
-    const traps = [
-      { key: 'knife', z: -29, startX: -7.5, endX: 7.5, speed: 6.5 },
-      { key: 'knife', z: -58, startX: 7.5, endX: -7.5, speed: 7.6 },
-      { key: 'cleaver', z: -106, startX: -8, endX: 8, speed: 8.2 },
-      { key: 'knife', z: -136, startX: 8, endX: -8, speed: 9.0 },
-      { key: 'cleaver', z: -164, startX: -8.5, endX: 8.5, speed: 9.5 },
-      { key: 'cleaver', z: -188, startX: 8.5, endX: -8.5, speed: 10.2 },
-      { key: 'knife', z: -206, startX: -8.5, endX: 8.5, speed: 10.8 },
-      { key: 'cleaver', z: -224, startX: 8.5, endX: -8.5, speed: 11.4 },
-      { key: 'cleaver', z: -242, startX: -8.5, endX: 8.5, speed: 12.0 },
+    // Sweeping Knives & Cleavers
+    const sweeps = [
+      ['knife', -26, -7.5, 7.5, 6.4],
+      ['knife', -56, 7.5, -7.5, 7.4],
+      ['cleaver', -114, -8, 8, 8.2],
+      ['knife', -154, 8, -8, 8.8],
+      ['cleaver', -192, -8.5, 8.5, 9.4],
+      ['cleaver', -234, 8.5, -8.5, 10.0],
+      ['knife', -262, -8.5, 8.5, 10.6],
+      ['cleaver', -298, 8.5, -8.5, 11.2],
+      ['cleaver', -332, -8.5, 8.5, 11.8],
     ];
+    sweeps.forEach(([key, z, sx, ex, spd], idx) => this.hazards.addSweepingBlade(key, z, sx, ex, spd, idx * 0.85));
 
-    traps.forEach((t, idx) => {
-      const blade = this.assets.instantiate(t.key);
-      blade.scale.setScalar(1.35);
-      blade.position.set(t.startX, 0.72, t.z);
-      this.root.add(blade);
+    // Overhead Falling Butcher Cleavers (Zones 3-5)
+    const drops = [
+      [-1.5, -184, 3.6, 0.2], [2.0, -252, 3.2, 1.1], [-2.2, -276, 3.0, 2.0],
+      [1.8, -312, 2.8, 0.6], [-1.8, -346, 2.7, 1.4],
+    ];
+    for (const [dx, dz, per, ph] of drops) this.hazards.addFallingKnife(dx, dz, per, ph);
 
-      const width = Math.abs(t.endX - t.startX);
-      const telegraph = new THREE.Mesh(
-        new THREE.PlaneGeometry(width, 0.5),
-        new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }),
-      );
-      telegraph.rotation.x = -Math.PI / 2;
-      telegraph.position.set((t.startX + t.endX) / 2, 0.04, t.z);
-      this.root.add(telegraph);
-
-      this.bladeTraps.push({
-        mesh: blade,
-        telegraph,
-        startX: t.startX,
-        endX: t.endX,
-        z: t.z,
-        speed: t.speed,
-        phase: idx * 0.85,
-        radius: t.key === 'cleaver' ? 0.72 : 0.58,
-      });
-    });
+    // Kickable Barrels placed near patrols!
+    const barrels = [
+      [1.6, -34], [-1.8, -106], [1.4, -162], [-1.6, -244], [1.8, -304],
+    ];
+    for (const [bx, bz] of barrels) this.hazards.addKickableBarrel(bx, bz);
   }
 
   buildGates() {
@@ -375,7 +363,6 @@ export class GameWorld {
       const group = new THREE.Group();
       group.position.set(0, 0, gz);
 
-      // Left and right fence wings leaving a 6-unit center gate
       for (const xOff of [-9.5, -6.5, 6.5, 9.5]) {
         const wing = this.assets.instantiate('fence');
         wing.position.set(xOff, 0, 0);
@@ -389,21 +376,20 @@ export class GameWorld {
       doorRight.rotation.y = Math.PI;
       group.add(doorLeft, doorRight);
 
-      const beaconMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.55 });
+      const beaconMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.6 });
       const arch = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.16, 8, 24, Math.PI), beaconMat);
       arch.position.set(0, 0.4, 0);
       group.add(arch);
 
       this.root.add(group);
-      this.gates.push({ stageId: stage.id, z: gz, group, doorLeft, doorRight, beaconMat, open: false });
+      this.gates.push({ stageId: stage.id, z: gz, group, doorLeft, doorRight, beaconMat, open: false, cleared: false });
     }
   }
 
   spawnChasers(chasers) {
-    // Stage 1: Farmer + Farm Dog
     chasers.spawnChaser({
       kind: 'farmer',
-      waypoints: [new THREE.Vector3(-4, 0, -24), new THREE.Vector3(4, 0, -34), new THREE.Vector3(0, 0, -48)],
+      waypoints: [new THREE.Vector3(-4, 0, -24), new THREE.Vector3(4, 0, -38), new THREE.Vector3(0, 0, -54)],
       sightRange: 13,
       patrolSpeed: 3.1,
       chaseSpeed: 6.1,
@@ -411,17 +397,15 @@ export class GameWorld {
     });
     chasers.spawnChaser({
       kind: 'dog',
-      waypoints: [new THREE.Vector3(5, 0, -56), new THREE.Vector3(-5, 0, -68), new THREE.Vector3(3, 0, -80)],
-      sightRange: 12,
-      patrolSpeed: 4.0,
+      waypoints: [new THREE.Vector3(4.5, 0, -84), new THREE.Vector3(-4.5, 0, -104), new THREE.Vector3(3.5, 0, -128)],
+      sightRange: 12.5,
+      patrolSpeed: 4.1,
       chaseSpeed: 6.8,
       throwsKnives: false,
     });
-
-    // Stage 2: Farmer + Carving Chef
     chasers.spawnChaser({
       kind: 'farmer',
-      waypoints: [new THREE.Vector3(-5, 0, -104), new THREE.Vector3(5, 0, -118), new THREE.Vector3(-3, 0, -132)],
+      waypoints: [new THREE.Vector3(-4.5, 0, -158), new THREE.Vector3(4.5, 0, -178), new THREE.Vector3(-3, 0, -198)],
       sightRange: 14,
       patrolSpeed: 3.4,
       chaseSpeed: 6.4,
@@ -429,25 +413,23 @@ export class GameWorld {
     });
     chasers.spawnChaser({
       kind: 'chef',
-      waypoints: [new THREE.Vector3(4, 0, -142), new THREE.Vector3(-5, 0, -156), new THREE.Vector3(4, 0, -168)],
-      sightRange: 14.5,
-      patrolSpeed: 3.6,
-      chaseSpeed: 6.6,
+      waypoints: [new THREE.Vector3(4.5, 0, -230), new THREE.Vector3(-4.5, 0, -252), new THREE.Vector3(3.5, 0, -274)],
+      sightRange: 14.8,
+      patrolSpeed: 3.7,
+      chaseSpeed: 6.7,
       throwsKnives: true,
     });
-
-    // Stage 3: Kitchen Carving Chef + Farmer cornering team
     chasers.spawnChaser({
       kind: 'chef',
-      waypoints: [new THREE.Vector3(-5, 0, -194), new THREE.Vector3(5, 0, -208), new THREE.Vector3(-4, 0, -222)],
+      waypoints: [new THREE.Vector3(-4.5, 0, -304), new THREE.Vector3(4.5, 0, -324), new THREE.Vector3(-4, 0, -346)],
       sightRange: 15.5,
-      patrolSpeed: 3.8,
-      chaseSpeed: 6.9,
+      patrolSpeed: 3.9,
+      chaseSpeed: 7.0,
       throwsKnives: true,
     });
     chasers.spawnChaser({
       kind: 'farmer',
-      waypoints: [new THREE.Vector3(5, 0, -234), new THREE.Vector3(-5, 0, -248), new THREE.Vector3(0, 0, -258)],
+      waypoints: [new THREE.Vector3(4.5, 0, -314), new THREE.Vector3(-4.5, 0, -338), new THREE.Vector3(0, 0, -352)],
       sightRange: 15,
       patrolSpeed: 3.7,
       chaseSpeed: 6.8,
@@ -456,9 +438,10 @@ export class GameWorld {
   }
 
   getStageId(z) {
-    if (z > -88) return 0;
-    if (z > -176) return 1;
-    return 2;
+    for (const s of STAGES) {
+      if (z > s.zEnd) return s.id;
+    }
+    return STAGES.length - 1;
   }
 
   getSupportHeight(x, z, currentY, radius) {
@@ -466,9 +449,7 @@ export class GameWorld {
     for (const c of this.colliders) {
       if (!c.climbable) continue;
       if (x + radius * 0.7 > c.minX && x - radius * 0.7 < c.maxX && z + radius * 0.7 > c.minZ && z - radius * 0.7 < c.maxZ) {
-        if (currentY >= c.height - 0.35) {
-          support = Math.max(support, c.height);
-        }
+        if (currentY >= c.height - 0.35) support = Math.max(support, c.height);
       }
     }
     return support;
@@ -490,7 +471,6 @@ export class GameWorld {
       }
     }
 
-    // Closed stage gates block passage until stage keys are collected.
     for (const g of this.gates) {
       if (g.open) continue;
       if (Math.abs(pos.z - g.z) < 0.75 + radius && pos.y < 1.8) {
@@ -525,103 +505,75 @@ export class GameWorld {
     this.time += dt;
     const currentStageId = this.getStageId(player.pos.z);
 
-    // Animate pickups & collect
     for (const p of this.pickups) {
       if (p.collected) continue;
-      p.mesh.rotation.y += (p.kind === 'key' ? 2.4 : 1.7) * dt;
+      p.mesh.rotation.y += (p.kind === 'key' || p.kind === 'feather' ? 2.4 : 1.7) * dt;
       p.mesh.position.y = p.y + Math.sin(this.time * 3.2 + p.phase) * 0.14;
 
-      if (player.alive && !player.escaped && Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < 1.15 && Math.abs(player.pos.y - p.y) < 1.4) {
+      if (player.alive && !player.escaped && Math.hypot(player.pos.x - p.x, player.pos.z - p.z) < 1.2 && Math.abs(player.pos.y - p.y) < 1.4) {
         p.collected = true;
         p.mesh.visible = false;
         player.pickups += 1;
         player.combo = Math.min(5, player.combo + 1);
         player.comboTimer = 4.5;
-        player.dashEnergy = Math.min(100, player.dashEnergy + 22);
+        player.dashEnergy = Math.min(100, player.dashEnergy + 24);
 
         if (p.kind === 'key') {
           player.keysInStage += 1;
           player.totalKeys += 1;
-          player.score += 250 * player.combo;
+          const pts = 250 * player.combo;
+          player.score += pts;
           this.sound.playPickup('key');
+          this.particles.spawnPopup(p.mesh.position, `KEY +${pts}`, '#facc15');
           hud.flashBanner(`KEY ${player.keysInStage} / ${STAGES[p.stageId].keysNeeded} FOUND!`, 1.4);
-        } else if (p.kind === 'pumpkin') {
-          player.score += 120 * player.combo;
+        } else if (p.kind === 'feather') {
+          player.goldenFeathers += 1;
+          player.score += 500;
+          this.sound.playPickup('key');
+          this.particles.spawnPopup(p.mesh.position, 'GOLDEN FEATHER +500!', '#38bdf8');
+          if (player.goldenFeathers >= 3) player.unlockFeat('Feather Collector');
+        } else if (p.kind === 'boost') {
+          player.boostTimer = PLAYER_CFG.boostDuration;
+          player.score += 180;
           this.sound.playPickup('pumpkin');
+          this.particles.spawnPopup(p.mesh.position, 'CRAN-BOOST SPEED!', '#fb7185');
+        } else if (p.kind === 'pumpkin') {
+          const pts = 120 * player.combo;
+          player.score += pts;
+          this.sound.playPickup('pumpkin');
+          this.particles.spawnPopup(p.mesh.position, `+${pts} PUMPKIN`, '#fb923c');
         } else {
-          player.score += 50 * player.combo;
+          const pts = 50 * player.combo;
+          player.score += pts;
           this.sound.playPickup('corn');
         }
+        if (player.pickups >= 15) player.unlockFeat('Corn Connoisseur');
       }
     }
 
-    // Unlock gate once stage keys collected (or if player advances past gate on stage clear)
     for (const g of this.gates) {
       if (!g.open && player.keysInStage >= STAGES[g.stageId].keysNeeded && g.stageId === currentStageId) {
         g.open = true;
         g.beaconMat.color.setHex(0x22c55e);
         this.sound.playStageClear();
-        hud.flashBanner('ESCAPE GATE UNLOCKED!', 1.8);
+        hud.flashBanner('ESCAPE GATE UNLOCKED!', 1.6);
       }
       if (g.open) {
         g.doorLeft.rotation.y += (-1.35 - g.doorLeft.rotation.y) * Math.min(1, 5 * dt);
         g.doorRight.rotation.y += (Math.PI + 1.35 - g.doorRight.rotation.y) * Math.min(1, 5 * dt);
       }
+      if (!g.cleared && player.pos.z < g.z - 0.8 && g.stageId < STAGES.length - 1) {
+        g.cleared = true;
+        player.keysInStage = 0;
+        hud.flashBanner(STAGES[g.stageId + 1].name, 1.8);
+      }
     }
 
-    // Reset keysInStage counter cleanly when crossing into the next stage
-    if (player.pos.z < -88.5 && currentStageId === 1 && !this.gates[0].cleared) {
-      this.gates[0].cleared = true;
-      player.keysInStage = 0;
-      hud.flashBanner('STAGE 2 · HARVEST BARN ALLEY', 1.8);
-    }
-    if (player.pos.z < -176.5 && currentStageId === 2 && !this.gates[1].cleared) {
-      this.gates[1].cleared = true;
-      player.keysInStage = 0;
-      hud.flashBanner('STAGE 3 · THANKSGIVING KITCHEN!', 1.8);
-    }
-
-    // Victory past final Freedom Gate!
-    if (player.pos.z <= -265.5 && player.alive && !player.escaped) {
+    if (player.pos.z <= -TOTAL_LENGTH - 1.5 && player.alive && !player.escaped) {
       player.escaped = true;
+      if (player.timesSpotted === 0) player.unlockFeat('Ghost Turkey');
       player.score += 1000 + player.lives * 300;
       this.sound.playWin();
-    }
-
-    // Animate Oven Heat Pulses
-    for (const o of this.ovens) {
-      const cycle = ((this.time + o.phase) % o.period) / o.period;
-      const pulse = Math.sin(cycle * Math.PI);
-      const radius = 0.8 + pulse * (o.maxRadius - 0.8);
-      o.ring.scale.setScalar(radius);
-      o.ringMat.opacity = 0.16 + pulse * 0.58;
-      o.glow.scale.setScalar(0.85 + pulse * 0.55);
-
-      if (player.alive && !player.escaped && pulse > 0.72 && player.pos.y < 1.1) {
-        const dist = Math.hypot(player.pos.x - o.x, player.pos.z - o.z);
-        if (dist < radius) {
-          const knock = new THREE.Vector3(player.pos.x - o.x, 0, player.pos.z - o.z).normalize();
-          player.damage('Scorched by a roaring roasting oven!', knock);
-        }
-      }
-    }
-
-    // Animate Sweeping Carving Knives & Cleavers
-    for (const b of this.bladeTraps) {
-      const span = b.endX - b.startX;
-      const distLen = Math.abs(span);
-      const t = (Math.sin((this.time * b.speed) / Math.max(1, distLen) + b.phase) + 1) * 0.5;
-      const x = b.startX + span * t;
-      b.mesh.position.x = x;
-      b.mesh.rotation.y += 9 * dt;
-      b.mesh.rotation.z = Math.sin(this.time * 8 + b.phase) * 0.25;
-
-      if (player.alive && !player.escaped && player.pos.y < 1.25) {
-        const d = Math.hypot(player.pos.x - x, player.pos.z - b.z);
-        if (d < b.radius + 0.44) {
-          player.damage('Hit by a sweeping carving knife!', new THREE.Vector3(0, 0, 1));
-        }
-      }
     }
 
     return currentStageId;
