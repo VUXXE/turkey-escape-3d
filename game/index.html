@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gobble Breakout — 3D Turkey Escape</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Gobble Breakout 3D Turkey Escape"></canvas>
+
+  <div id="hud" class="hud hidden" aria-live="polite">
+    <div class="hud-header">
+    <div class="hud-top">
+      <div class="hud-card hud-brand">
+        <span class="stage-pill" id="hud-stage">STAGE 1 · FARMYARD</span>
+        <div class="alert-pill state-safe" id="hud-alert">HIDDEN</div>
+      </div>
+
+      <div class="hud-card hud-metrics">
+        <div class="metric">
+          <span class="metric-label">SCORE</span>
+          <span class="metric-value" id="hud-score">0</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">ESCAPE</span>
+          <span class="metric-value" id="hud-dist">0%</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">KEYS</span>
+          <span class="metric-value" id="hud-keys">0 / 2</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">LIVES</span>
+          <span class="lives-row" id="hud-lives"></span>
+        </div>
+      </div>
+
+      <div class="hud-card hud-bars">
+        <div class="bar-group">
+          <span class="bar-label">FEATHER DASH</span>
+          <div class="bar-track"><div class="bar-fill dash-fill" id="hud-dash"></div></div>
+        </div>
+        <div class="hud-actions">
+          <span class="combo-badge hidden" id="hud-combo">x2</span>
+          <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)">SFX ON</button>
+          <button id="btn-pause" class="icon-btn" type="button" title="Pause (Esc)">II</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-progress-wrap">
+      <div class="hud-progress-track">
+        <div class="hud-progress-fill" id="hud-progress"></div>
+        <span class="prog-pin pin-1">FARMYARD</span>
+        <span class="prog-pin pin-2">BARN ALLEY</span>
+        <span class="prog-pin pin-3">KITCHEN</span>
+        <span class="prog-pin pin-4">FREEDOM</span>
+      </div>
+    </div>
+    </div>
+
+    <div class="hud-banner hidden" id="hud-banner">STAGE CLEAR!</div>
+
+    <div class="hud-controls-bar">
+      <span><b>WASD / Arrows</b> Move</span>
+      <span><b>Space</b> Jump &amp; Flutter</span>
+      <span><b>Shift / Right-Click</b> Feather Dash</span>
+      <span><b>C / Ctrl</b> Crouch &amp; Hide</span>
+      <span><b>F / Left-Click</b> Gobble Decoy</span>
+      <span><b>Drag Mouse</b> Orbit Camera</span>
+    </div>
+  </div>
+
+  <div id="overlay-loading" class="overlay">
+    <div class="modal-card compact">
+      <div class="eyebrow">THANKSGIVING ESCAPE · 3D</div>
+      <h1>GOBBLE BREAKOUT</h1>
+      <p class="subtitle">Loading 3D Farmyard, Kitchen &amp; Turkey Models…</p>
+      <div class="loading-bar"><div class="loading-fill" id="loading-fill"></div></div>
+      <div class="loading-text" id="loading-text">0%</div>
+    </div>
+  </div>
+
+  <div id="overlay-title" class="overlay hidden">
+    <div class="modal-card title-card">
+      <div class="eyebrow">3D THANKSGIVING STEALTH RUNNER</div>
+      <h1>GOBBLE BREAKOUT</h1>
+      <p class="lead">
+        Thanksgiving dinner is at five — and <strong>you</strong> are the main course.
+        Outrun the <strong>Farmer</strong> and <strong>Carving Chef</strong>, hide in corn &amp; hay,
+        dodge flying <strong>Carving Knives</strong> and fiery <strong>Roasting Ovens</strong>,
+        and sprint from the Farmyard through the Kitchen to freedom!
+      </p>
+      <div class="title-grid">
+        <div class="tip-box">
+          <strong>3 Escalating Zones</strong>
+          <span>Farmyard &rarr; Harvest Barn &rarr; Roasting Kitchen</span>
+        </div>
+        <div class="tip-box">
+          <strong>Stealth &amp; Mobility</strong>
+          <span>Crouch in cover, Gobble decoy, Flutter &amp; Dash</span>
+        </div>
+        <div class="tip-box">
+          <strong>Unlock Escape Gates</strong>
+          <span>Grab Golden Keys &amp; Corn Cobs for speed &amp; score</span>
+        </div>
+      </div>
+      <div class="controls-pill-row">
+        <span><b>WASD</b> Run</span>
+        <span><b>Space</b> Jump / Glide</span>
+        <span><b>Shift / RMB</b> Dash</span>
+        <span><b>C</b> Hide</span>
+        <span><b>F / LMB</b> Gobble Decoy</span>
+      </div>
+      <div class="cta-row">
+        <button id="btn-start" class="btn-primary" type="button">START ESCAPE</button>
+        <span class="best-pill" id="title-best">BEST: 0</span>
+      </div>
+      <p class="credits-line">3D models via Polyfork Catalog (CC BY 4.0) · Offline WebGL + Web Audio</p>
+    </div>
+  </div>
+
+  <div id="overlay-pause" class="overlay hidden">
+    <div class="modal-card compact">
+      <div class="eyebrow">GAME PAUSED</div>
+      <h2>Catch Your Breath</h2>
+      <div class="cta-row">
+        <button id="btn-resume" class="btn-primary" type="button">RESUME</button>
+        <button id="btn-restart-pause" class="btn-secondary" type="button">RESTART</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="overlay-end" class="overlay hidden">
+    <div class="modal-card end-card" id="end-card">
+      <div class="eyebrow" id="end-eyebrow">DINNER BELL RANG</div>
+      <h1 id="end-title">CAUGHT FOR DINNER!</h1>
+      <p class="lead" id="end-subtitle">The Farmer cornered you near the roasting oven.</p>
+      <div class="stats-grid">
+        <div class="stat-cell">
+          <span class="stat-label">FINAL SCORE</span>
+          <span class="stat-num" id="end-score">0</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-label">DISTANCE</span>
+          <span class="stat-num" id="end-dist">0m</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-label">CORN &amp; PUMPKINS</span>
+          <span class="stat-num" id="end-pickups">0</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-label">BEST SCORE</span>
+          <span class="stat-num" id="end-best">0</span>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="btn-restart" class="btn-primary" type="button">RUN AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
