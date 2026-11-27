@@ -137,6 +137,12 @@ async function boot() {
 
   document.getElementById('btn-start').addEventListener('click', startRun);
   document.getElementById('btn-restart').addEventListener('click', startRun);
+  document.getElementById('btn-to-title').addEventListener('click', () => {
+    mode = 'title';
+    player.reset(selectedDiff);
+    world.build(seed, chasers);
+    hud.showTitle(loadBestScore());
+  });
   document.getElementById('btn-restart-pause').addEventListener('click', startRun);
   document.getElementById('btn-resume').addEventListener('click', () => {
     if (mode === 'paused') {

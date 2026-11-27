@@ -13,52 +13,68 @@
   <div id="hud" class="hud hidden" aria-live="polite">
     <div class="hud-header">
       <div class="hud-top">
-        <div class="hud-card hud-brand">
-          <span class="stage-pill" id="hud-stage">ZONE 1 · FARMYARD COOP</span>
-          <div class="alert-pill state-safe" id="hud-alert">CLEAR</div>
-        </div>
-
-        <div class="hud-card hud-metrics">
-          <div class="metric">
-            <span class="metric-label">SCORE</span>
-            <span class="metric-value" id="hud-score">0</span>
-          </div>
-          <div class="metric">
-            <span class="metric-label">ESCAPE</span>
-            <span class="metric-value" id="hud-dist">0%</span>
-          </div>
-          <div class="metric">
-            <span class="metric-label">KEYS</span>
-            <span class="metric-value" id="hud-keys">0 / 2</span>
-          </div>
-          <div class="metric">
-            <span class="metric-label">LIVES</span>
-            <span class="lives-row" id="hud-lives"></span>
+        <div class="hud-plate hud-zone-plate">
+          <span class="zone-kicker" id="hud-stage">ZONE 1 · FARMYARD COOP</span>
+          <div class="alert-chip state-safe" id="hud-alert">
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2 12 2 12s4.5 7 10 7 10-7 10-7-4.5-7-10-7zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/></svg>
+            <span id="hud-alert-text">CLEAR</span>
           </div>
         </div>
 
-        <div class="hud-card hud-bars">
-          <div class="bar-group">
-            <span class="bar-label">FEATHER DASH</span>
-            <div class="bar-track"><div class="bar-fill dash-fill" id="hud-dash"></div></div>
+        <div class="hud-plate hud-center-plate">
+          <div class="metrics-strip">
+            <div class="metric">
+              <span class="metric-label">SCORE</span>
+              <span class="metric-value num" id="hud-score">0</span>
+            </div>
+            <div class="metric-sep"></div>
+            <div class="metric">
+              <span class="metric-label">KEYS</span>
+              <div class="keys-pips" id="hud-keys-pips">
+                <svg class="key-svg" viewBox="0 0 24 24"><path d="M7 14a5 5 0 1 1 4.9-6H22v4h-2v3h-3v-3h-5.1A5 5 0 0 1 7 14zm0-7a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
+                <svg class="key-svg" viewBox="0 0 24 24"><path d="M7 14a5 5 0 1 1 4.9-6H22v4h-2v3h-3v-3h-5.1A5 5 0 0 1 7 14zm0-7a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
+              </div>
+              <span class="sr-only" id="hud-keys">0 / 2</span>
+            </div>
+            <div class="metric-sep"></div>
+            <div class="metric">
+              <span class="metric-label">LIVES</span>
+              <div class="lives-row" id="hud-lives"></div>
+            </div>
+            <div class="metric-sep"></div>
+            <div class="metric">
+              <span class="metric-label">ESCAPE</span>
+              <span class="metric-value num" id="hud-dist">0%</span>
+            </div>
           </div>
-          <div class="hud-actions">
-            <span class="combo-badge hidden" id="hud-combo">x2</span>
-            <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)">SFX ON</button>
-            <button id="btn-pause" class="icon-btn" type="button" title="Pause (Esc)">II</button>
+          <div class="route-stepper">
+            <div class="route-track">
+              <div class="route-fill" id="hud-progress"></div>
+            </div>
+            <div class="route-labels">
+              <span>COOP</span>
+              <span>MAZE</span>
+              <span>BARN</span>
+              <span>PREP</span>
+              <span>KITCHEN</span>
+              <span class="freedom-lbl">FREE</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="hud-progress-wrap">
-        <div class="hud-progress-track">
-          <div class="hud-progress-fill" id="hud-progress"></div>
-          <span class="prog-pin pin-0">COOP</span>
-          <span class="prog-pin pin-1">MAZE</span>
-          <span class="prog-pin pin-2">BARN</span>
-          <span class="prog-pin pin-3">PREP</span>
-          <span class="prog-pin pin-4">KITCHEN</span>
-          <span class="prog-pin pin-5">FREEDOM</span>
+        <div class="hud-plate hud-right-plate">
+          <div class="stamina-block">
+            <div class="stamina-head">
+              <span class="metric-label">FEATHER DASH</span>
+              <span class="boost-pill hidden" id="hud-boost">BOOST!</span>
+            </div>
+            <div class="stamina-track"><div class="stamina-fill" id="hud-dash"></div></div>
+          </div>
+          <span class="combo-flare hidden" id="hud-combo">x2</span>
+          <div class="hud-btns">
+            <button id="btn-mute" class="tool-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">SFX</button>
+            <button id="btn-pause" class="tool-btn" type="button" title="Pause (Esc)" aria-label="Pause Game">II</button>
+          </div>
         </div>
       </div>
     </div>
@@ -66,109 +82,143 @@
     <div class="hud-banner hidden" id="hud-banner">ESCAPE GATE UNLOCKED!</div>
 
     <div class="hud-bottom">
-      <div class="ability-pills">
-        <span class="ability-pill ready"><b>SPACE</b> Jump / Glide</span>
-        <span class="ability-pill ready" id="pill-dash"><b>SHIFT / RMB</b> Dash</span>
-        <span class="ability-pill" id="pill-hide"><b>C</b> Hide</span>
-        <span class="ability-pill ready" id="pill-decoy"><b>F / LMB</b> Gobble</span>
-        <span class="ability-pill ready" id="pill-kick"><b>E</b> Kick Barrel</span>
+      <div class="hotbar">
+        <div class="hotbar-slot ready" id="pill-jump">
+          <span class="keycap">SPACE</span>
+          <svg class="slot-icon" viewBox="0 0 24 24"><path d="M12 4l-7 7h4v8h6v-8h4z"/></svg>
+          <span class="slot-name">Jump</span>
+        </div>
+        <div class="hotbar-slot ready" id="pill-dash">
+          <span class="keycap">SHIFT</span>
+          <svg class="slot-icon" viewBox="0 0 24 24"><path d="M13 3L4 14h7l-1 7 9-11h-7z"/></svg>
+          <span class="slot-name">Dash</span>
+        </div>
+        <div class="hotbar-slot" id="pill-hide">
+          <span class="keycap">C</span>
+          <svg class="slot-icon" viewBox="0 0 24 24"><path d="M12 3C7 3 3 7 3 12c0 3.5 2 6.5 5 8h8c3-1.5 5-4.5 5-8 0-5-4-9-9-9z"/></svg>
+          <span class="slot-name">Hide</span>
+        </div>
+        <div class="hotbar-slot ready" id="pill-decoy">
+          <span class="keycap">F</span>
+          <svg class="slot-icon" viewBox="0 0 24 24"><path d="M3 10v4h4l5 5V5L7 10H3zm13.5 2c0-1.8-1-3.3-2.5-4v8c1.5-.7 2.5-2.2 2.5-4z"/></svg>
+          <span class="slot-name">Gobble</span>
+        </div>
+        <div class="hotbar-slot ready" id="pill-kick">
+          <span class="keycap">E</span>
+          <svg class="slot-icon" viewBox="0 0 24 24"><path d="M7 4h10l1 4v8l-1 4H7l-1-4V8l1-4zm2 4v8h6V8H9z"/></svg>
+          <span class="slot-name">Kick</span>
+        </div>
       </div>
-      <div class="radar-wrap">
+
+      <div class="radar-bezel">
+        <span class="radar-north">ESCAPE</span>
         <canvas id="minimap" width="132" height="132" aria-label="Tactical Radar"></canvas>
       </div>
     </div>
   </div>
 
   <div id="overlay-loading" class="overlay">
-    <div class="modal-card compact">
-      <div class="eyebrow">THANKSGIVING ESCAPE · 3D</div>
+    <div class="parchment-card compact">
+      <div class="ribbon-tag">THANKSGIVING ESCAPE · 3D</div>
       <h1>PLUCK &amp; RUN</h1>
-      <p class="subtitle">Loading 37 Polyfork 3D Models…</p>
+      <p class="parchment-sub">Preparing 37 Polyfork 3D models &amp; kitchen hazards…</p>
       <div class="loading-bar"><div class="loading-fill" id="loading-fill"></div></div>
-      <div class="loading-text" id="loading-text">0%</div>
+      <div class="loading-text num" id="loading-text">0%</div>
     </div>
   </div>
 
   <div id="overlay-title" class="overlay hidden">
-    <div class="modal-card title-card">
-      <div class="eyebrow">3D THANKSGIVING STEALTH RUNNER</div>
+    <div class="parchment-card title-card">
+      <div class="title-crest-row">
+        <span class="ribbon-tag">3D THANKSGIVING STEALTH RUNNER</span>
+        <svg class="crest-turkey" viewBox="0 0 48 48" aria-hidden="true">
+          <path d="M10 30c-4-7-1-16 6-19 3 4 5 7 8 9 3-2 5-5 8-9 7 3 10 12 6 19-3 6-8 9-14 9s-11-3-14-9z" fill="#c2410c"/>
+          <circle cx="24" cy="28" r="8" fill="#5c2e14"/>
+          <circle cx="29" cy="19" r="4.5" fill="#7c2d12"/>
+          <path d="M33 19l5 2-5 2z" fill="#f59e0b"/>
+          <ellipse cx="31" cy="23.5" rx="2" ry="3.2" fill="#dc2626"/>
+        </svg>
+      </div>
       <h1>PLUCK &amp; RUN</h1>
-      <p class="lead">
-        Dinner is at five — and <strong>you</strong> are the main course.
-        Outrun the <strong>Farmer</strong>, <strong>Farm Dog</strong> &amp; <strong>Carving Chef</strong>,
-        dodge flying <strong>Carving Knives</strong> and roaring <strong>Roasting Ovens</strong>,
-        and sprint across 5 zones to freedom!
+      <p class="parchment-lead">
+        Dinner is at five — and <strong>you</strong> are the main course. Outsmart the
+        <strong>Farmer</strong>, <strong>Farm Dog</strong> &amp; <strong>Carving Chef</strong>,
+        dodge flying <strong>Carving Knives</strong> and roaring <strong>Ovens</strong>, and dash to freedom.
       </p>
-      <div class="title-grid">
-        <div class="tip-box">
-          <strong>5 Escalating Zones</strong>
-          <span>Coop &rarr; Corn Maze &rarr; Barn &rarr; Prep &rarr; Kitchen</span>
-        </div>
-        <div class="tip-box">
-          <strong>Stealth &amp; Traps</strong>
-          <span>Crouch in cover, Gobble decoy, Kick barrels to stun</span>
-        </div>
-        <div class="tip-box">
-          <strong>Keys &amp; Secrets</strong>
-          <span>Unlock Escape Gates &amp; find 3 Golden Feathers</span>
-        </div>
+
+      <div class="feature-chips">
+        <span>5 Zones</span>
+        <span>37 3D Assets</span>
+        <span>Barrel Stuns</span>
+        <span>Cover Stealth</span>
       </div>
-      <div class="diff-row" id="diff-row">
+
+      <div class="diff-wrap">
         <span class="diff-label">DIFFICULTY</span>
-        <button class="diff-btn" data-diff="casual" type="button">Casual</button>
-        <button class="diff-btn active" data-diff="normal" type="button">Thanksgiving</button>
-        <button class="diff-btn" data-diff="hard" type="button">Master Chef</button>
+        <div class="diff-rail" id="diff-row">
+          <button class="diff-btn" data-diff="casual" type="button">Casual</button>
+          <button class="diff-btn active" data-diff="normal" type="button">Thanksgiving</button>
+          <button class="diff-btn" data-diff="hard" type="button">Master Chef</button>
+        </div>
       </div>
+
       <div class="cta-row">
-        <button id="btn-start" class="btn-primary" type="button">START ESCAPE</button>
-        <span class="best-pill" id="title-best">BEST: 0</span>
+        <button id="btn-start" class="btn-bevel" type="button">START ESCAPE</button>
+        <div class="wax-best">
+          <span class="wax-label">BEST</span>
+          <strong class="num" id="title-best">0</strong>
+        </div>
       </div>
-      <p class="credits-line">37 CC BY 4.0 3D models via Polyfork Catalog · Offline WebGL + Web Audio</p>
+      <p class="credits-line">Polyfork Catalog (CC BY 4.0) · 100% Offline WebGL &amp; Web Audio</p>
     </div>
   </div>
 
   <div id="overlay-pause" class="overlay hidden">
-    <div class="modal-card compact">
-      <div class="eyebrow">GAME PAUSED</div>
+    <div class="parchment-card compact">
+      <div class="ribbon-tag">PAUSED</div>
       <h2>Catch Your Breath</h2>
-      <div class="cta-row">
-        <button id="btn-resume" class="btn-primary" type="button">RESUME</button>
-        <button id="btn-restart-pause" class="btn-secondary" type="button">RESTART</button>
+      <div class="cta-row center">
+        <button id="btn-resume" class="btn-bevel" type="button">RESUME</button>
+        <button id="btn-restart-pause" class="btn-wood" type="button">RESTART</button>
       </div>
     </div>
   </div>
 
   <div id="overlay-end" class="overlay hidden">
-    <div class="modal-card end-card" id="end-card">
-      <div class="eyebrow" id="end-eyebrow">PRESIDENTIAL PARDON</div>
-      <div class="end-head">
+    <div class="parchment-card end-card" id="end-card">
+      <div class="end-top-row">
         <div>
+          <div class="ribbon-tag" id="end-eyebrow">PRESIDENTIAL PARDON</div>
           <h1 id="end-title">ESCAPED TO FREEDOM!</h1>
-          <p class="lead" id="end-subtitle">You outsmarted the Farmer and cleared the Kitchen!</p>
         </div>
-        <div class="rank-badge" id="end-rank">S</div>
+        <div class="wax-stamp" id="end-rank">S</div>
       </div>
-      <div class="stats-grid">
-        <div class="stat-cell">
-          <span class="stat-label">FINAL SCORE</span>
-          <span class="stat-num" id="end-score">0</span>
+      <p class="parchment-lead" id="end-subtitle">You outsmarted the Farmer and broke out of the Kitchen!</p>
+
+      <div class="proclamation-stats">
+        <div class="p-stat">
+          <span class="p-stat-label">FINAL SCORE</span>
+          <strong class="p-stat-num num" id="end-score">0</strong>
         </div>
-        <div class="stat-cell">
-          <span class="stat-label">DISTANCE</span>
-          <span class="stat-num" id="end-dist">0m</span>
+        <div class="p-stat">
+          <span class="p-stat-label">DISTANCE</span>
+          <strong class="p-stat-num num" id="end-dist">0m</strong>
         </div>
-        <div class="stat-cell">
-          <span class="stat-label">PICKUPS</span>
-          <span class="stat-num" id="end-pickups">0</span>
+        <div class="p-stat">
+          <span class="p-stat-label">PICKUPS</span>
+          <strong class="p-stat-num num" id="end-pickups">0</strong>
         </div>
-        <div class="stat-cell">
-          <span class="stat-label">BEST SCORE</span>
-          <span class="stat-num" id="end-best">0</span>
+        <div class="p-stat">
+          <span class="p-stat-label">BEST SCORE</span>
+          <strong class="p-stat-num num" id="end-best">0</strong>
         </div>
       </div>
+
       <div class="feats-row" id="end-feats"></div>
-      <div class="cta-row">
-        <button id="btn-restart" class="btn-primary" type="button">RUN AGAIN</button>
+
+      <div class="cta-row center">
+        <button id="btn-restart" class="btn-bevel" type="button">RUN AGAIN</button>
+        <button id="btn-to-title" class="btn-wood" type="button">TITLE SCREEN</button>
       </div>
     </div>
   </div>

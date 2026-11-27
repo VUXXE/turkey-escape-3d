@@ -1,6 +1,8 @@
-// HUD, Title, Difficulty Selector, Pause, Cooldown Pills, and End Screen controller.
+// HUD, Title, Difficulty Selector, Pause, Hotbar Cooldowns, and Proclamation End Screen controller.
 import { PLAYER_CFG, STAGES, TOTAL_LENGTH } from './config.js';
 import { AI_CHASE, AI_SEARCH } from './ai.js';
+
+const FEATHER_SVG_PATH = 'M19 3C12 4 7 9 5 17l-2 4 4-2c8-2 13-7 14-14l-2-2zm-4 6l-6 6-1-1 6-6 1 1z';
 
 export class HudController {
   constructor() {
@@ -15,13 +17,16 @@ export class HudController {
 
     this.stageEl = document.getElementById('hud-stage');
     this.alertEl = document.getElementById('hud-alert');
+    this.alertTextEl = document.getElementById('hud-alert-text');
     this.scoreEl = document.getElementById('hud-score');
     this.distEl = document.getElementById('hud-dist');
     this.keysEl = document.getElementById('hud-keys');
+    this.keysPips = document.getElementById('hud-keys-pips');
     this.livesEl = document.getElementById('hud-lives');
     this.dashEl = document.getElementById('hud-dash');
     this.progressEl = document.getElementById('hud-progress');
     this.comboEl = document.getElementById('hud-combo');
+    this.boostEl = document.getElementById('hud-boost');
     this.bannerEl = document.getElementById('hud-banner');
     this.muteBtn = document.getElementById('btn-mute');
     this.titleBestEl = document.getElementById('title-best');
@@ -46,7 +51,7 @@ export class HudController {
     this.pauseOverlay.classList.add('hidden');
     this.endOverlay.classList.add('hidden');
     this.titleOverlay.classList.remove('hidden');
-    this.titleBestEl.textContent = `BEST: ${bestScore}`;
+    this.titleBestEl.textContent = String(bestScore);
   }
 
   showPlaying() {
@@ -97,7 +102,7 @@ export class HudController {
   }
 
   setMuted(muted) {
-    this.muteBtn.textContent = muted ? 'SFX OFF' : 'SFX ON';
+    this.muteBtn.textContent = muted ? 'MUTE' : 'SFX';
   }
 
   update(dt, player, stageId, alertState) {
@@ -109,18 +114,18 @@ export class HudController {
     const stage = STAGES[stageId] || STAGES[0];
     this.stageEl.textContent = stage.name;
 
-    this.alertEl.className = 'alert-pill';
+    this.alertEl.className = 'alert-chip';
     if (player.hidden) {
-      this.alertEl.textContent = 'HIDDEN';
+      this.alertTextEl.textContent = 'HIDDEN';
       this.alertEl.classList.add('state-hidden');
     } else if (alertState === AI_CHASE) {
-      this.alertEl.textContent = 'SPOTTED!';
+      this.alertTextEl.textContent = 'SPOTTED!';
       this.alertEl.classList.add('state-danger');
     } else if (alertState === AI_SEARCH) {
-      this.alertEl.textContent = 'SEARCHING';
+      this.alertTextEl.textContent = 'SEARCHING';
       this.alertEl.classList.add('state-warn');
     } else {
-      this.alertEl.textContent = 'CLEAR';
+      this.alertTextEl.textContent = 'CLEAR';
       this.alertEl.classList.add('state-safe');
     }
 
@@ -131,6 +136,12 @@ export class HudController {
     this.keysEl.textContent = `${player.keysInStage} / ${stage.keysNeeded}`;
     this.dashEl.style.width = `${Math.round(player.dashEnergy)}%`;
 
+    if (this.keysPips) {
+      const svgs = this.keysPips.querySelectorAll('.key-svg');
+      svgs.forEach((svg, idx) => svg.classList.toggle('collected', idx < player.keysInStage));
+    }
+
+    this.boostEl?.classList.toggle('hidden', player.boostTimer <= 0);
     this.pillDash?.classList.toggle('ready', player.dashEnergy >= PLAYER_CFG.dashCost);
     this.pillHide?.classList.toggle('active', player.hidden);
     this.pillDecoy?.classList.toggle('ready', player.decoyTimer <= 0);
@@ -145,9 +156,13 @@ export class HudController {
 
     this.livesEl.innerHTML = '';
     for (let i = 0; i < player.maxLives; i++) {
-      const pip = document.createElement('span');
-      pip.className = i < player.lives ? 'life-pip' : 'life-pip lost';
-      this.livesEl.appendChild(pip);
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('class', i < player.lives ? 'life-svg' : 'life-svg lost');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', FEATHER_SVG_PATH);
+      svg.appendChild(path);
+      this.livesEl.appendChild(svg);
     }
   }
 }

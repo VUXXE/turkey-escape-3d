@@ -188,8 +188,8 @@ export function stageShot(shotName, { player, world, hazards, chasers, particles
 
   if (shotName === 'end' || shotName === 'escaped') {
     const isWin = shotName === 'escaped';
-    player.pos.set(0.8, 0, isWin ? -TOTAL_LENGTH - 6 : -322);
-    player.yaw = Math.PI * 0.15;
+    player.pos.set(-2.4, 0, isWin ? -TOTAL_LENGTH - 5.5 : -322);
+    player.yaw = Math.PI * 0.22;
     player.score = isWin ? 5920 : 3410;
     player.pickups = isWin ? 29 : 21;
     player.lives = isWin ? 3 : 0;
@@ -207,8 +207,8 @@ export function stageShot(shotName, { player, world, hazards, chasers, particles
     particles.spawnFeathers(player.pos, 18, 4.6);
     for (let i = 0; i < 10; i++) particles.update(STEP, player.pos.z);
 
-    camera.position.set(player.pos.x - 3.0, 3.0, player.pos.z + 5.6);
-    camera.lookAt(player.pos.x - 0.8, 1.0, player.pos.z - 1.0);
+    camera.position.set(player.pos.x + 3.2, 2.7, player.pos.z + 5.2);
+    camera.lookAt(player.pos.x + 1.4, 1.0, player.pos.z - 0.8);
     hud.showEnd({
       escaped: isWin,
       score: player.score,
